@@ -1,49 +1,58 @@
 const express = require('express');
-const app = express();
+const path = require('path');
+const multer = require('multer');
+const fs = require('fs');
 
+const UPLOAD_DIR = path.join(__dirname, 'uploads');
+if (!fs.existsSync(UPLOAD_DIR)) {
+    fs.mkdirSync(UPLOAD_DIR);
+}
+
+const app = express();
 const PORT = 3100;
 
+app.use(express.static(path.join(__dirname, 'public')));
+
 app.get('/', (req, res) => {
-    res.send('home');
+    res.sendFile(path.join(__dirname, 'public', 'form.html'));
 });
 
-app.get('/json', (req, res) => {
-    res.json({
-        title: 'express',
-        success: 1
+const storage = multer.diskStorage({
+    destination: (req, file, cb) => cb(null, 'uploads/'),
+    filename: (req, file, cb) => {
+        const name = file.originalname.toLowerCase().replace(/\s+/g, '_');
+        cb(null, name);
+    }
+});
+
+const fileFilter = (req, file, cb) => {
+    const allowed = ['application/zip', 'application/x-zip-compressed'];
+    if (allowed.includes(file.mimetype)) {
+        cb(null, true);
+    } else {
+        cb(new Error('only zip files'));
+    }
+};
+
+const upload = multer({
+    storage,
+    fileFilter,
+    limits: { fileSize: 512 * 1024 }
+});
+
+app.post('/upload-file', (req, res) => {
+    upload.single('file')(req, res, (err) => {
+        if (err) {
+            if (err.message === 'only zip files') {
+                return res.status(400).send('only zip files');
+            }
+            if (err.code === 'LIMIT_FILE_SIZE') {
+                return res.status(400).send('The file is too large');
+            }
+            return res.status(500).send('Server error');
+        }
+        res.send('the file was uploaded successfully');
     });
-});
-
-app.get('/redirect', (req, res) => {
-    res.redirect('/json');
-});
-
-app.get('/goods/:id', (req, res) => {
-    const id = req.params.id;
-    res.json({
-        url: 'goods',
-        id: id
-    });
-});
-
-app.get('/q', (req, res) => {
-    res.json(req.query);
-});
-
-app.get('/random', (req, res) => {
-    const min = parseInt(req.query.min);
-    const max = parseInt(req.query.max);
-    const random = Math.floor(Math.random() * (max - min + 1)) + min;
-
-    res.json({
-        "min": min,
-        "max": max,
-        "random": random
-    });
-});
-
-app.use((req, res) => {
-    res.status(400).send('not found');
 });
 
 app.listen(PORT, () => {
