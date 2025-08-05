@@ -1,60 +1,60 @@
 const express = require('express');
 const path = require('path');
-const multer = require('multer');
 const fs = require('fs');
-
-const UPLOAD_DIR = path.join(__dirname, 'uploads');
-if (!fs.existsSync(UPLOAD_DIR)) {
-    fs.mkdirSync(UPLOAD_DIR);
-}
 
 const app = express();
 const PORT = 3100;
 
-app.use(express.static(path.join(__dirname, 'public')));
+app.set('view engine', 'pug');
+app.set('views', path.join(__dirname, 'views'));
+
+app.use(express.urlencoded({ extended: true }));
 
 app.get('/', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'form.html'));
+    res.render('main');
 });
 
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => cb(null, 'uploads/'),
-    filename: (req, file, cb) => {
-        const name = file.originalname.toLowerCase().replace(/\s+/g, '_');
-        cb(null, name);
+app.get('/form', (req, res) => {
+    res.render('form');
+});
+
+app.post('/form', (req, res) => {
+    const { username, message } = req.body;
+    const time = new Date().toLocaleString('uk-UA');
+
+    const newEntry = { username, message, time };
+    let guests = [];
+
+    try {
+        const data = fs.readFileSync('message.json', 'utf8');
+        guests = JSON.parse(data);
+    } catch (err) {
+        guests = [];
     }
+
+    guests.push(newEntry);
+
+    fs.writeFileSync('message.json', JSON.stringify(guests, null, 2));
+    res.redirect('/guests');
 });
 
-const fileFilter = (req, file, cb) => {
-    const allowed = ['application/zip', 'application/x-zip-compressed'];
-    if (allowed.includes(file.mimetype)) {
-        cb(null, true);
-    } else {
-        cb(new Error('only zip files'));
+app.get('/guests', (req, res) => {
+    let guests = [];
+
+    try {
+        const data = fs.readFileSync('message.json', 'utf8');
+        guests = JSON.parse(data);
+    } catch (err) {
+        guests = [];
     }
-};
 
-const upload = multer({
-    storage,
-    fileFilter,
-    limits: { fileSize: 512 * 1024 }
+    res.render('guests', { guests });
 });
 
-app.post('/upload-file', (req, res) => {
-    upload.single('file')(req, res, (err) => {
-        if (err) {
-            if (err.message === 'only zip files') {
-                return res.status(400).send('only zip files');
-            }
-            if (err.code === 'LIMIT_FILE_SIZE') {
-                return res.status(400).send('The file is too large');
-            }
-            return res.status(500).send('Server error');
-        }
-        res.send('the file was uploaded successfully');
-    });
+app.use((req, res) => {
+    res.status(400).send('not found');
 });
 
 app.listen(PORT, () => {
-    console.log(`Server running at http://localhost:${PORT}`);
+    console.log(`Server is running at http://localhost:${PORT}`);
 });
