@@ -53,8 +53,6 @@ html(lang="uk")
                 li
                     a(href="/") Головна
                 li
-                    a(href="/common") Загальна
-                li
                     a(href="/dashboard") Кабінет
                 li
                     if username
@@ -66,6 +64,3 @@ html(lang="uk")
                         a(href="/register") Реєстрація
                 if username
                     li.username Привіт, #{username}
-
-        .container
-            block content

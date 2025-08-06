@@ -1,6 +1,5 @@
 const express = require('express');
 const session = require('express-session');
-const FileStore = require('session-file-store')(session);
 const morgan = require('morgan');
 const { MongoClient } = require("mongodb");
 const bcrypt = require('bcrypt');
@@ -38,12 +37,16 @@ app.use(session({
 
 const client = new MongoClient(mongoUrl);
 let tasksCollection;
+let userCollection;
+
 
 async function dbConnect() {
   try {
     await client.connect();
     const db = client.db('site');
     tasksCollection = db.collection('tasks');
+    userCollection = db.collection('users');
+
     console.log('MongoDB connected');
   } catch (err) {
     console.error('MongoDB connection error:', err);
@@ -61,7 +64,7 @@ app.post('/register', async (req, res) => {
   email = email.trim().toLowerCase();
   role = (role || 'user').trim().toLowerCase();
 
-  const existing = await tasksCollection.findOne({ email });
+  const existing = await userCollection.findOne({ email });
   if (existing) {
     req.session.error = 'user exists';
     return res.redirect('/register');
@@ -69,7 +72,7 @@ app.post('/register', async (req, res) => {
 
   const hash = await bcrypt.hash(password, 10);
 
-  await tasksCollection.insertOne({ email, password: hash, role });
+  await userCollection.insertOne({ email, password: hash, role });
 
   req.session.success = 'user created successfully, please login';
   res.redirect('/login');
@@ -99,7 +102,7 @@ app.post('/login', async (req, res) => {
 
   email = email.trim().toLowerCase();
 
-  const user = await tasksCollection.findOne({ email });
+  const user = await userCollection.findOne({ email });
 
   if (!user) {
     return res.status(400).json({ error: 'login or password is incorrect' });
@@ -126,6 +129,7 @@ app.get('/dashboard', async (req, res) => {
   const role = req.session.role;
 
   const tasks = await tasksCollection.find({ role }).toArray();
+  console.log(tasks);
 
   res.render('dashboard', {
     email: req.session.email,
