@@ -1,48 +1,22 @@
-const express = require('express');
-const mongoose = require('mongoose');
 const path = require('path');
-const Article = require('./models/article');
 
+const express = require('express');
 const app = express();
+
+const messageRoutes = require('./routes/messageRoutes');
+const morgan = require('morgan');
+
+app.use(morgan('tiny'));
+
 app.set('view engine', 'pug');
 app.set('views', path.join(__dirname, 'views'));
-app.use(express.urlencoded({ extended: false }));
-app.use(express.static('public'));
+app.use(express.urlencoded({ extended: true }));
 
-mongoose.connect('mongodb://localhost:27017/test', {
-  useNewUrlParser: true,
-  useUnifiedTopology: true
-}).then(() => console.log('MongoDB connected'));
 
-app.get('/', async (req, res) => {
-  const article = await Article.findOne();
+app.use("/", messageRoutes);
 
-  if (!article) {
-    return res.status(404).send('Статтю не знайдено.');
-  }
-
-  res.render('article', { article });
+app.use((req, res) => {
+    res.status(404).render('not-found');
 });
 
-app.post('/comment/:id', async (req, res) => {
-  const { text } = req.body;
-  const { id } = req.params;
-
-  if (!text?.trim()) return res.redirect('/');
-
-  await Article.findByIdAndUpdate(id, {
-    $push: {
-      comments: {
-        text,
-        visible: true,
-        createdAt: new Date()
-      }
-    }
-  });
-
-  res.redirect('/');
-});
-
-app.listen(3500, () => {
-  console.log('Server running at http://localhost:3500');
-});
+module.exports = app;
