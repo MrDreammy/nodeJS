@@ -1,0 +1,43 @@
+doctype html
+html(lang="uk")
+    head
+        meta(charset="UTF-8")
+        title= title || 'Стаття'
+        meta(name="viewport" content="width=device-width, initial-scale=1.0")
+        style.
+            body {
+                font-family: Arial, sans-serif;
+                background-color: #f4f4f4;
+                margin: 0;
+                padding: 0;
+            }
+            .container {
+                max-width: 800px;
+                margin: 30px auto;
+                padding: 20px;
+                background-color: white;
+                box-shadow: 0 0 10px rgba(0,0,0,0.1);
+                border-radius: 8px;
+            }
+            textarea {
+                font-family: inherit;
+                font-size: 1em;
+                padding: 8px;
+                border-radius: 4px;
+                border: 1px solid #ccc;
+            }
+            button {
+                margin-top: 10px;
+                padding: 10px 20px;
+                background-color: #333;
+                color: white;
+                border: none;
+                border-radius: 4px;
+                cursor: pointer;
+            }
+            button:hover {
+                background-color: #555;
+            }
+    body
+        .container
+            block content

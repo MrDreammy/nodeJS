@@ -1,151 +1,48 @@
 const express = require('express');
-const session = require('express-session');
-const morgan = require('morgan');
-const { MongoClient } = require("mongodb");
-const bcrypt = require('bcrypt');
+const mongoose = require('mongoose');
+const path = require('path');
+const Article = require('./models/article');
 
-const bodyParser = require('body-parser');
 const app = express();
-
 app.set('view engine', 'pug');
-app.set('views', './views');
-app.use(express.static(`${__dirname}/assets`));
+app.set('views', path.join(__dirname, 'views'));
+app.use(express.urlencoded({ extended: false }));
+app.use(express.static('public'));
 
-app.use(bodyParser.urlencoded({ extended: false }));
+mongoose.connect('mongodb://localhost:27017/test', {
+  useNewUrlParser: true,
+  useUnifiedTopology: true
+}).then(() => console.log('MongoDB connected'));
 
+app.get('/', async (req, res) => {
+  const article = await Article.findOne();
 
-app.use(morgan('tiny', {
-    skip: (req) => req.url.startsWith('/.well-known'),
-  }))
-
-const MongoStore = require('connect-mongo');
-const mongoUrl = 'mongodb://localhost:27017/site';
-
-app.use(session({
-  store: MongoStore.create({
-    mongoUrl,
-    collectionName: 'sessions',
-    ttl: 60 * 60,
-  }),
-  secret: 'your_secret_key_39393',   // ← ОБОВ’ЯЗКОВО
-  resave: false,
-  saveUninitialized: false,
-  cookie: {
-    maxAge: 3600000
-  },
-}));
-
-const client = new MongoClient(mongoUrl);
-let tasksCollection;
-let userCollection;
-
-
-async function dbConnect() {
-  try {
-    await client.connect();
-    const db = client.db('site');
-    tasksCollection = db.collection('tasks');
-    userCollection = db.collection('users');
-
-    console.log('MongoDB connected');
-  } catch (err) {
-    console.error('MongoDB connection error:', err);
-    process.exit(1);
-  }
-}
-
-app.get('/register', (req, res) => {
-  res.render('register');
-});
-
-app.post('/register', async (req, res) => {
-  let { email, password, role } = req.body;
-
-  email = email.trim().toLowerCase();
-  role = (role || 'user').trim().toLowerCase();
-
-  const existing = await userCollection.findOne({ email });
-  if (existing) {
-    req.session.error = 'user exists';
-    return res.redirect('/register');
+  if (!article) {
+    return res.status(404).send('Статтю не знайдено.');
   }
 
-  const hash = await bcrypt.hash(password, 10);
-
-  await userCollection.insertOne({ email, password: hash, role });
-
-  req.session.success = 'user created successfully, please login';
-  res.redirect('/login');
-
+  res.render('article', { article });
 });
 
-app.use((req, res, next) => {
-  app.locals.username = req.session?.user || null;
-  next();
-});
+app.post('/comment/:id', async (req, res) => {
+  const { text } = req.body;
+  const { id } = req.params;
 
-app.get('/', (req, res)=>{
-  console.log(req.session.user);
-  res.render('main',)
-});
+  if (!text?.trim()) return res.redirect('/');
 
-app.get('/common', (req, res)=>{
-  res.render('common')
-});
-
-app.get('/login', (req, res) => {
-  res.render('login');
-});
-
-app.post('/login', async (req, res) => {
-  let { email, password } = req.body;
-
-  email = email.trim().toLowerCase();
-
-  const user = await userCollection.findOne({ email });
-
-  if (!user) {
-    return res.status(400).json({ error: 'login or password is incorrect' });
-  }
-
-  const passwordMatch = await bcrypt.compare(password, user.password);
-
-  if (!passwordMatch) {
-    return res.status(400).json({ error: 'login or password is incorrect' });
-  }
-
-  req.session.email = user.email;
-  req.session.role = user.role;
-
-  res.redirect('/dashboard');
-});
-
-app.get('/dashboard', async (req, res) => {
-
-  if (!req.session.email || !req.session.role) {
-    return res.redirect('/login');
-  }
-
-  const role = req.session.role;
-
-  const tasks = await tasksCollection.find({ role }).toArray();
-  console.log(tasks);
-
-  res.render('dashboard', {
-    email: req.session.email,
-    role,
-    tasks
+  await Article.findByIdAndUpdate(id, {
+    $push: {
+      comments: {
+        text,
+        visible: true,
+        createdAt: new Date()
+      }
+    }
   });
+
+  res.redirect('/');
 });
 
-app.get('/logout', (req, res) => {
-  req.session.destroy(() => {
-    res.redirect('/login');
-  });
-});
-
-dbConnect().then(() => {
-  app.listen(3500, () => {
-    console.log('Server http://localhost:3500');
-  });
+app.listen(3500, () => {
+  console.log('Server running at http://localhost:3500');
 });

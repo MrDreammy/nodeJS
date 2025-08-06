@@ -1,0 +1,20 @@
+extends layout
+
+block content
+    h1= article.title
+    p= article.content
+
+    if article.comments.length
+        h3 Коментарі:
+        ul
+            each comment in article.comments
+                if comment.visible
+                    li
+                        | #{comment.text}
+                        small(style="color: #888; display: block;") #{comment.createdAt.toLocaleString()}
+
+    h3 Додати коментар:
+    form(method="POST", action=`/comment/${article._id}`)
+        textarea(name="text" rows="4" cols="50" required)
+        br
+        button(type="submit") Коментувати
